@@ -96,6 +96,28 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
+    /// Gets posters awaiting approval.
+    /// Only Resident Directors are allowed to access this endpoint.
+    /// </summary>
+    [HttpGet]
+    [Route("pending")]
+    public IActionResult GetPendingPosters()
+    {
+        // Check whether the current user belongs to the Resident Director group.
+        bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
+
+        // Return 403 Forbidden if the user does not have reviewer permission.
+        if (!canReviewPosters)
+        {
+            return Forbid();
+        }
+
+        // Return the list of posters awaiting approval.
+        return Ok(posterService.GetPendingPosters());
+    }
+
+
+    /// <summary>
     /// Gets poster object by ID
     /// </summary>
     /// <returns>
@@ -172,6 +194,80 @@ public class PostersController(IPosterService posterService) : GordonControllerB
         }
         catch (Exception e)
         {
+            return StatusCode(500, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Approves a pending poster.
+    /// Only Resident Directors are allowed to approve posters.
+    /// </summary>
+    [HttpPut]
+    [Route("{posterID}/approve")]
+    public async Task<IActionResult> ApprovePoster(int posterID)
+    {
+        // Check whether the current user belongs to the Resident Director group.
+        bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
+
+        // Return 403 Forbidden if the user does not have reviewer permission.
+        if (!canReviewPosters)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            // Change the poster status to Visible.
+            var result = await posterService.ApprovePosterAsync(posterID);
+
+            // Return the updated poster.
+            return Ok(result);
+        }
+        catch (ResourceNotFoundException e)
+        {
+            // Return 404 if the poster does not exist.
+            return NotFound(e.ExceptionMessage);
+        }
+        catch (Exception e)
+        {
+            // Return 500 if another error occurs.
+            return StatusCode(500, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Rejects a pending poster.
+    /// Only Resident Directors are allowed to reject posters.
+    /// </summary>
+    [HttpPut]
+    [Route("{posterID}/reject")]
+    public async Task<IActionResult> RejectPoster(int posterID)
+    {
+        // Check whether the current user belongs to the Resident Director group.
+        bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
+
+        // Return 403 Forbidden if the user does not have reviewer permission.
+        if (!canReviewPosters)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            // Change the poster status to Rejected.
+            var result = await posterService.RejectPosterAsync(posterID);
+
+            // Return the updated poster.
+            return Ok(result);
+        }
+        catch (ResourceNotFoundException e)
+        {
+            // Return 404 if the poster does not exist.
+            return NotFound(e.ExceptionMessage);
+        }
+        catch (Exception e)
+        {
+            // Return 500 if another error occurs.
             return StatusCode(500, e.Message);
         }
     }

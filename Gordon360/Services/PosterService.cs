@@ -44,6 +44,101 @@ public class PosterService(CCTContext context,
             .ThenBy(p => p.ExpirationDate);
     }
 
+    public IEnumerable<PosterViewModel> GetPendingPosters()
+    {
+        return GetPosters()
+            .Where(p => p.Status == "Pending Approval")
+            .OrderBy(p => p.VisibleDate);
+    }
+
+    /// <summary>
+    /// Approves a pending poster by changing its status to Visible.
+    /// </summary>
+    public async Task<PosterViewModel> ApprovePosterAsync(int posterID)
+    {
+        // Find the poster in the database.
+        var poster = await context.Poster
+            .Include(p => p.Status)
+            .FirstOrDefaultAsync(p => p.ID == posterID);
+
+        // Check whether the poster exists.
+        if (poster == null)
+            throw new ResourceNotFoundException
+            {
+                ExceptionMessage = $"Poster with ID: {posterID} not found"
+            };
+
+        // Only Pending posters can be approved.
+        if (poster.Status?.Status != "Pending Approval")
+        {
+            throw new InvalidOperationException(
+                "Only pending posters can be approved."
+            );
+        }
+
+        // Find the Visible status in the existing PosterStatus table.
+        var visibleStatus = await context.PosterStatus
+            .FirstOrDefaultAsync(ps => ps.Status == "Visible");
+
+        // Make sure the Visible status exists.
+        if (visibleStatus == null)
+            throw new Exception("Visible poster status was not found.");
+
+        // Update the poster's status to Visible.
+        poster.StatusID = visibleStatus.ID;
+
+        // Save the changes to the database.
+        await context.SaveChangesAsync();
+
+        // Return the updated poster.
+        return GetPosterByID(posterID);
+    }
+
+    /// <summary>
+    /// Rejects a pending poster by changing its status to Rejected.
+    /// </summary>
+    public async Task<PosterViewModel> RejectPosterAsync(int posterID)
+    {
+        // Find the poster in the database.
+        var poster = await context.Poster
+            .Include(p => p.Status)
+            .FirstOrDefaultAsync(p => p.ID == posterID);
+
+        // Check whether the poster exists.
+        if (poster == null)
+            throw new ResourceNotFoundException
+
+            {
+                ExceptionMessage = $"Poster with ID: {posterID} not found"
+            };
+
+        // Only Pending posters can be rejected.
+        if (poster.Status?.Status != "Pending Approval")
+        {
+            throw new InvalidOperationException(
+                "Only pending posters can be rejected."
+            );
+        };
+
+
+        // Find the Rejected status in the existing PosterStatus table.
+        var rejectedStatus = await context.PosterStatus
+            .FirstOrDefaultAsync(ps => ps.Status == "Denied");
+
+        // Make sure the Rejected status exists.
+        if (rejectedStatus == null)
+            throw new Exception("Denied poster status was not found.");
+
+        // Update the poster's status to Rejected.
+        poster.StatusID = rejectedStatus.ID;
+
+        // Save the changes to the database.
+        await context.SaveChangesAsync();
+
+        // Return the updated poster.
+        return GetPosterByID(posterID);
+    }
+
     public IEnumerable<PosterViewModel> GetCurrentPostersByActivityCode(string activityCode)
     {
         return GetPosters()
@@ -88,13 +183,25 @@ public class PosterService(CCTContext context,
     {
         var poster = newPoster.ToPoster();
 
+        // Set the poster status to Pending
+        var pendingStatus = context.PosterStatus
+            .FirstOrDefault(ps => ps.Status == "Pending Approval");
+
+        if (pendingStatus == null)
+            throw new Exception("Pending poster status was not found.This is weird.");
+
+        poster.StatusID = pendingStatus.ID;
+
+        // Process the uploaded image
         var (extension, format, data) = ImageUtils.GetImageFormat(newPoster.ImagePath);
         var filename = $"{Guid.NewGuid().ToString("N")}.{extension}";
         var imagePath = GetImagePath(filename);
         var url = GetImageURL(filename);
+
         poster.ImagePath = url;
         ImageUtils.UploadImage(imagePath, data, format);
 
+        // Save poster to database
         context.Poster.Add(poster);
         await context.SaveChangesAsync();
 
@@ -114,13 +221,7 @@ public class PosterService(CCTContext context,
         poster.VisibleDate = updatedPoster.VisibleDate;
         poster.ExpirationDate = updatedPoster.ExpirationDate;
 
-        if (updatedPoster.Status is not null)
-        {
-            poster.StatusID = context.PosterStatus
-            .Where(ps => ps.Status.ToLower() == updatedPoster.Status.ToLower())
-            .FirstOrDefault()?
-            .ID ?? poster.StatusID;
-        }
+ 
 
         if (updatedPoster.ImagePath is not null && updatedPoster.ImagePath.StartsWith("data:image"))
         {
@@ -139,6 +240,7 @@ public class PosterService(CCTContext context,
             imagePath = GetImagePath(filename);
             ImageUtils.UploadImage(imagePath, data, format);
         }
+  
 
         await context.SaveChangesAsync();
 

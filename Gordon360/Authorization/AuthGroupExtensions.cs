@@ -76,6 +76,19 @@ public static class AuthGroupExtensions
         return true;
     }
 
+    // Checks whether the current user has permission to review posters.
+    // For now, users in the Resident Director (RD) group can review posters.
+    public static bool CanReviewPosters(this IEnumerable<AuthGroup> viewerGroups)
+    {
+        // Return true if the user belongs to the RD group.
+        if (viewerGroups.Contains(AuthGroup.RD) ||
+            viewerGroups.Contains(AuthGroup.RA))
+        {
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Indicates whether a user making a request is authorized to see
     /// profile information for alumni.</summary>
     /// <param name="viewerGroups">The authentication groups associated with the
