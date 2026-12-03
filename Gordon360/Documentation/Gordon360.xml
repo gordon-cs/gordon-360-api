@@ -178,6 +178,12 @@
             <returns></returns>
             <exception cref="T:System.NotImplementedException"></exception>
         </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.GetPendingPosters">
+            <summary>
+            Gets posters awaiting approval.
+            Only Resident Directors are allowed to access this endpoint.
+            </summary>
+        </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetPosterByID(System.Int32)">
             <summary>
             Gets poster object by ID
@@ -218,6 +224,18 @@
             </summary>
             <returns></returns>
              <exception cref="T:System.NotImplementedException"></exception>
+        </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.ApprovePoster(System.Int32)">
+            <summary>
+            Approves a pending poster.
+            Only Resident Directors are allowed to approve posters.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.RejectPoster(System.Int32)">
+            <summary>
+            Rejects a pending poster.
+            Only Resident Directors are allowed to reject posters.
+            </summary>
         </member>
         <member name="M:Gordon360.Controllers.AcademicTermController.GetCurrentTermForFinalExams">
             <summary>
@@ -3527,6 +3545,16 @@
         <member name="M:Gordon360.Services.PosterService.#ctor(Gordon360.Models.CCT.Context.CCTContext,Gordon360.Services.ISessionService,Gordon360.Services.IMembershipService,Microsoft.AspNetCore.Hosting.IWebHostEnvironment,Gordon360.Utilities.ServerUtils)">
             <summary>
             Service Class that facilitates data transactions between the PosterController and the Poster database model.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.ApprovePosterAsync(System.Int32)">
+            <summary>
+            Approves a pending poster by changing its status to Visible.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.RejectPosterAsync(System.Int32)">
+            <summary>
+            Rejects a pending poster by changing its status to Rejected.
             </summary>
         </member>
         <member name="M:Gordon360.Services.ProfileService.GetStudentProfileByUsername(System.String)">
