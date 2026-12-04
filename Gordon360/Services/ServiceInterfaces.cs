@@ -356,7 +356,10 @@ namespace Gordon360.Services
         IEnumerable<PosterViewModel> GetPersonalizedPostersByUsername(string username);
         IEnumerable<string> GetPosterStatuses();
         IEnumerable<PosterViewModel> GetPostersByActivityCode(string activityCode);
+        IEnumerable<PosterViewModel> GetPendingPosters();
         PosterViewModel GetPosterByID(int posterID);
+        Task<PosterViewModel> ApprovePosterAsync(int posterID);
+        Task<PosterViewModel> RejectPosterAsync(int posterID);
         Task<PosterViewModel> PostPosterAsync(PosterUploadViewModel newPoster);
         Task<PosterViewModel> UpdatePosterAsync(int posterID, PosterPatchViewModel updatedPoster);
         Task<PosterViewModel> DeletePosterAsync(int posterID);

@@ -39,6 +39,11 @@
             <returns>True if the user making the request is authorized to see
             profile information for facstaff, and false otherwise.</returns>
         </member>
+        <member name="M:Gordon360.Authorization.AuthGroupExtensions.CanReviewPosters(System.Collections.Generic.IEnumerable{Gordon360.Enums.AuthGroup})">
+            <summary>Indicates whether a user may review (approve/reject) posters.</summary>
+            <param name="viewerGroups">The authentication groups associated with the user</param>
+            <returns>Whether the user is in the Faculty group</returns>
+        </member>
         <member name="M:Gordon360.Authorization.AuthGroupExtensions.CanSeeAlumni(System.Collections.Generic.IEnumerable{Gordon360.Enums.AuthGroup})">
             <summary>Indicates whether a user making a request is authorized to see
             profile information for alumni.</summary>
@@ -138,86 +143,132 @@
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetPosters">
             <summary>
-            Gets all posters that havent been deleted
+            Gets every poster in the database, in any status (including Pending Approval,
+            Denied and Invisible) and whether or not it has expired.
             </summary>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <returns>200 with all posters</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetCurrentPosters">
             <summary>
-            Gets all non-expired posters
+            Gets the posters in the public feed: status Visible (i.e. approved), already past
+            their VisibleDate and not yet expired. Sorted by priority, then soonest expiration.
+            Pending, denied and hidden posters are never included.
             </summary>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <returns>200 with the current posters</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetCurrentPostersByActivityCode(System.String)">
             <summary>
-            Gets all non-expired posters by activity code
+            Gets the current feed posters (same rules as <see cref="M:Gordon360.Controllers.Api.PostersController.GetCurrentPosters"/>)
+            for one club or activity.
             </summary>
+            <param name="activityCode">The club's activity code (ACT_CDE)</param>
+            <returns>200 with the club's current posters</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetPersonalizedPosters(System.String)">
             <summary>
-            Get all non-deleted personalized posters based on student's activities
+            Gets the current feed posters (same rules as <see cref="M:Gordon360.Controllers.Api.PostersController.GetCurrentPosters"/>) for the
+            clubs the user is a member of in the current session.
             </summary>
-            <param name="username"></param>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="username">The user's AD username</param>
+            <returns>200 with the posters of the user's clubs</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetActivityPosters(System.String)">
             <summary>
-            Get all not-deleted posters by activity code
+            Gets every poster for one club or activity, in any status and whether or not it has expired.
             </summary>
-            <param name="activityCode"></param>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="activityCode">The club's activity code (ACT_CDE)</param>
+            <returns>200 with all of the club's posters</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetPosterStatuses">
             <summary>
-            Gets all poster statuses
+            Gets the names of all poster statuses in the PosterStatus table
+            (e.g. Visible, Invisible, Pending Approval, Denied).
             </summary>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <returns>200 with the status names</returns>
+        </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.GetPendingPosters">
+            <summary>
+            Gets the review queue: posters in status Pending Approval that have not yet expired,
+            oldest VisibleDate first.
+            Only poster reviewers (Faculty) may access this endpoint.
+            </summary>
+            <returns>
+            200 with the pending posters;
+            403 if the user is not a poster reviewer
+            </returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.GetPosterByID(System.Int32)">
             <summary>
-            Gets poster object by ID
+            Gets a single poster by ID, in any status.
             </summary>
-            <returns>
-            Poster object
-            </returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="posterID">The poster's ID</param>
+            <returns>200 with the poster, or an empty body if no poster has that ID</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.CreatePoster(Gordon360.Models.ViewModels.PosterUploadViewModel)">
             <summary>
-            Creates a poster
+            Uploads a new poster. Its image (sent as a base64 data URL in ImagePath) is saved under
+            browseable/uploads/posters/images. Every new poster starts as Pending Approval and only
+            reaches the feed once a reviewer approves it.
             </summary>
-            <param name="poster"></param>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="poster">The poster to create; ClubCode must be an existing activity code</param>
+            <returns>201 with the poster as submitted, and a Location header for the new poster</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.UpdatePoster(System.Int32,Gordon360.Models.ViewModels.PosterPatchViewModel)">
             <summary>
-            Updates specified poster by ID
+            Edits a poster's title, description, visible date and expiration date. If ImagePath is a new
+            base64 data URL, the old image file is replaced. The poster's status is never changed here;
+            use the approve, reject or hide endpoints for that.
             </summary>
-            <param name="posterID"></param>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="posterID">The poster's ID</param>
+            <param name="updatedPoster">The new values</param>
+            <returns>201 with the updated poster</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.DeletePoster(System.Int32)">
             <summary>
-            Delete specified poster by ID
+            Permanently deletes a poster: removes its database row and its image file.
+            The UI's "Delete Poster" button does not use this; it calls the hide endpoint instead.
             </summary>
-            <param name="posterID"></param>
-            <returns></returns>
-            <exception cref="T:System.NotImplementedException"></exception>
+            <param name="posterID">The poster's ID</param>
+            <returns>200 with the deleted poster</returns>
         </member>
         <member name="M:Gordon360.Controllers.Api.PostersController.HidePoster(System.Int32)">
-             <summary>
-             Changes ExpirationDate to the current moment to effectively 
-            "hide" specific poster from view
+            <summary>
+            Hides (the UI's "delete") a poster by setting its status to Invisible.
+            Works from any status, so a pending poster hidden by its club also leaves the review queue.
+            The poster's row, image and ExpirationDate are kept.
             </summary>
-            <returns></returns>
-             <exception cref="T:System.NotImplementedException"></exception>
+            <param name="posterID">The poster's ID</param>
+            <returns>
+            200 with the hidden poster;
+            404 if no poster has that ID
+            </returns>
+        </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.ApprovePoster(System.Int32)">
+            <summary>
+            Approves a pending poster by setting its status to Visible, so it appears in the feed
+            once its VisibleDate arrives.
+            Only poster reviewers (Faculty) may approve posters.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <returns>
+            200 with the approved poster;
+            403 if the user is not a poster reviewer;
+            404 if no poster has that ID;
+            409 (message as a JSON string) if the poster is not Pending Approval or has already expired
+            </returns>
+        </member>
+        <member name="M:Gordon360.Controllers.Api.PostersController.RejectPoster(System.Int32)">
+            <summary>
+            Rejects a pending poster by setting its status to Denied, so it never reaches the feed.
+            Only poster reviewers (Faculty) may reject posters.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <returns>
+            200 with the rejected poster;
+            403 if the user is not a poster reviewer;
+            404 if no poster has that ID;
+            409 (message as a JSON string) if the poster is not Pending Approval
+            </returns>
         </member>
         <member name="M:Gordon360.Controllers.AcademicTermController.GetCurrentTermForFinalExams">
             <summary>
@@ -3529,6 +3580,131 @@
             Service Class that facilitates data transactions between the PosterController and the Poster database model.
             </summary>
         </member>
+        <member name="M:Gordon360.Services.PosterService.GetPosters">
+            <summary>
+            Gets every poster, in any status and whether or not it has expired.
+            The other queries in this service filter this list.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetCurrentPosters">
+            <summary>
+            Gets the posters in the public feed: Visible (approved), past their VisibleDate and not expired.
+            Sorted by priority, then soonest expiration.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPendingPosters">
+            <summary>
+            Gets posters awaiting review, excluding ones that have already expired
+            (an expired poster could never be shown, so there is nothing to review).
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.ApprovePosterAsync(System.Int32)">
+            <summary>
+            Approves a pending poster by changing its status to Visible.
+            </summary>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+            <exception cref="T:System.InvalidOperationException">The poster is not pending, or has expired</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.RejectPosterAsync(System.Int32)">
+            <summary>
+            Rejects a pending poster by changing its status to Denied.
+            </summary>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+            <exception cref="T:System.InvalidOperationException">The poster is not pending</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPendingPosterForReviewAsync(System.Int32,System.String)">
+            <summary>
+            Loads a poster and checks that it is still awaiting review.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <param name="action">"approved" or "rejected", used only in the error message</param>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+            <exception cref="T:System.InvalidOperationException">The poster is not Pending Approval</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetStatusIDAsync(System.String)">
+            <summary>
+            Looks up the ID of a row in the PosterStatus table by its name.
+            </summary>
+            <param name="statusName">A status name, one of the <see cref="T:Gordon360.Static.Names.Poster_Status"/> constants</param>
+            <exception cref="T:System.Exception">The status row is missing from the PosterStatus table</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetCurrentPostersByActivityCode(System.String)">
+            <summary>
+            Gets the current feed posters (same rules as <see cref="M:Gordon360.Services.PosterService.GetCurrentPosters"/>) for one club.
+            </summary>
+            <param name="activityCode">The club's activity code</param>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPersonalizedPostersByUsername(System.String)">
+            <summary>
+            Gets the current feed posters for the clubs the user belongs to in the current session.
+            Returns nothing for a user with no club memberships; this could later be changed to return
+            all current posters with the user's clubs first.
+            </summary>
+            <param name="username">The user's AD username</param>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPosterStatuses">
+            <summary>
+            Gets the names of all rows in the PosterStatus table.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPostersByActivityCode(System.String)">
+            <summary>
+            Gets every poster for one club, in any status and whether or not it has expired.
+            </summary>
+            <param name="activityCode">The club's activity code</param>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetPosterByID(System.Int32)">
+            <summary>
+            Gets a single poster by ID, in any status.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <returns>The poster, or null if no poster has that ID</returns>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.PostPosterAsync(Gordon360.Models.ViewModels.PosterUploadViewModel)">
+            <summary>
+            Creates a poster in status Pending Approval. Saves its image (a base64 data URL in
+            ImagePath) to disk and stores the image's public URL in the poster's ImagePath.
+            </summary>
+            <param name="newPoster">The uploaded poster</param>
+            <returns>The created poster</returns>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.UpdatePosterAsync(System.Int32,Gordon360.Models.ViewModels.PosterPatchViewModel)">
+            <summary>
+            Updates a poster's title, description and dates. If ImagePath holds a new base64 data URL,
+            the old image file is deleted and the new one saved. The poster's status is not changed.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <param name="updatedPoster">The new values</param>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetImagePath(System.String)">
+            <summary>
+            Gets the file path on disk for a poster image, creating the images folder if needed.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.GetImageURL(System.String)">
+            <summary>
+            Builds the public URL of a poster image from this server's own address,
+            e.g. https://localhost:51631/browseable/uploads/posters/images/&lt;file&gt; in Development.
+            </summary>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.DeletePosterAsync(System.Int32)">
+            <summary>
+            Permanently deletes a poster's database row and its image file.
+            (The UI hides posters with <see cref="M:Gordon360.Services.PosterService.HidePosterAsync(System.Int32)"/> instead.)
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+        </member>
+        <member name="M:Gordon360.Services.PosterService.HidePosterAsync(System.Int32)">
+            <summary>
+            Hides ("deletes" in the UI) a poster by setting its status to Invisible.
+            Works from any status, so a pending poster hidden by its club also leaves the review queue.
+            The original ExpirationDate is kept.
+            </summary>
+            <param name="posterID">The poster's ID</param>
+            <exception cref="T:Gordon360.Exceptions.ResourceNotFoundException">The poster does not exist</exception>
+        </member>
         <member name="M:Gordon360.Services.ProfileService.GetStudentProfileByUsername(System.String)">
             <summary>
             get student profile info
@@ -3861,6 +4037,13 @@
         <member name="M:Gordon360.Static.Methods.ProfileItem`1.#ctor(`0,System.Boolean)">
             <summary>
             Profile item class contining a single profile datum and privacy flag.
+            </summary>
+        </member>
+        <member name="T:Gordon360.Static.Names.Poster_Status">
+            <summary>
+            Poster status names, matching rows in the CCT.dbo.PosterStatus table.
+            Flow: upload -> PENDING; approve -> VISIBLE; reject -> DENIED; delete/hide -> INVISIBLE.
+            ("Deleted" and "Priority" rows exist in the table but are not used by the approval flow.)
             </summary>
         </member>
         <member name="M:Gordon360.Utilities.ImageUtils.DeleteImage(System.String)">
