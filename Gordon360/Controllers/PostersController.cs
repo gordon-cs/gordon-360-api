@@ -18,10 +18,10 @@ namespace Gordon360.Controllers.Api;
 public class PostersController(IPosterService posterService) : GordonControllerBase
 {
     /// <summary>
-    /// Gets all posters that havent been deleted
+    /// Gets every poster in the database, in any status (including Pending Approval,
+    /// Denied and Invisible) and whether or not it has expired.
     /// </summary>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <returns>200 with all posters</returns>
     [HttpGet]
     [Route("all")]
     public ActionResult<IEnumerable<PosterViewModel>> GetPosters()
@@ -31,10 +31,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Gets all non-expired posters
+    /// Gets the posters in the public feed: status Visible (i.e. approved), already past
+    /// their VisibleDate and not yet expired. Sorted by priority, then soonest expiration.
+    /// Pending, denied and hidden posters are never included.
     /// </summary>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <returns>200 with the current posters</returns>
     [HttpGet]
     [Route("")]
     public ActionResult<IEnumerable<PosterViewModel>> GetCurrentPosters()
@@ -44,8 +45,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Gets all non-expired posters by activity code
+    /// Gets the current feed posters (same rules as <see cref="GetCurrentPosters"/>)
+    /// for one club or activity.
     /// </summary>
+    /// <param name="activityCode">The club's activity code (ACT_CDE)</param>
+    /// <returns>200 with the club's current posters</returns>
     [HttpGet]
     [Route("activity/{activityCode}")]
     public ActionResult<IEnumerable<PosterViewModel>> GetCurrentPostersByActivityCode(string activityCode)
@@ -55,11 +59,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Get all non-deleted personalized posters based on student's activities
+    /// Gets the current feed posters (same rules as <see cref="GetCurrentPosters"/>) for the
+    /// clubs the user is a member of in the current session.
     /// </summary>
-    /// <param name="username"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="username">The user's AD username</param>
+    /// <returns>200 with the posters of the user's clubs</returns>
     [HttpGet]
     [Route("all/{username}")]
     public ActionResult<IEnumerable<PosterViewModel>> GetPersonalizedPosters(string username)
@@ -69,11 +73,10 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Get all not-deleted posters by activity code
+    /// Gets every poster for one club or activity, in any status and whether or not it has expired.
     /// </summary>
-    /// <param name="activityCode"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="activityCode">The club's activity code (ACT_CDE)</param>
+    /// <returns>200 with all of the club's posters</returns>
     [HttpGet]
     [Route("all/activity/{activityCode}")]
     public ActionResult<IEnumerable<PosterViewModel>> GetActivityPosters(string activityCode)
@@ -83,10 +86,10 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Gets all poster statuses
+    /// Gets the names of all poster statuses in the PosterStatus table
+    /// (e.g. Visible, Invisible, Pending Approval, Denied).
     /// </summary>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <returns>200 with the status names</returns>
     [HttpGet]
     [Route("all/lookup")]
     public ActionResult<IEnumerable<string>> GetPosterStatuses()
@@ -96,14 +99,18 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Gets posters awaiting approval.
-    /// Only Resident Directors are allowed to access this endpoint.
+    /// Gets the review queue: posters in status Pending Approval that have not yet expired,
+    /// oldest VisibleDate first.
+    /// Only poster reviewers (Faculty) may access this endpoint.
     /// </summary>
+    /// <returns>
+    /// 200 with the pending posters;
+    /// 403 if the user is not a poster reviewer
+    /// </returns>
     [HttpGet]
     [Route("pending")]
     public IActionResult GetPendingPosters()
     {
-        // Check whether the current user belongs to the Resident Director group.
         bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
 
         // Return 403 Forbidden if the user does not have reviewer permission.
@@ -118,12 +125,10 @@ public class PostersController(IPosterService posterService) : GordonControllerB
 
 
     /// <summary>
-    /// Gets poster object by ID
+    /// Gets a single poster by ID, in any status.
     /// </summary>
-    /// <returns>
-    /// Poster object
-    /// </returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="posterID">The poster's ID</param>
+    /// <returns>200 with the poster, or an empty body if no poster has that ID</returns>
     [HttpGet]
     [Route("{posterID}")]
     public ActionResult<IEnumerable<PosterViewModel>> GetPosterByID(int posterID)
@@ -133,11 +138,12 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Creates a poster
+    /// Uploads a new poster. Its image (sent as a base64 data URL in ImagePath) is saved under
+    /// browseable/uploads/posters/images. Every new poster starts as Pending Approval and only
+    /// reaches the feed once a reviewer approves it.
     /// </summary>
-    /// <param name="poster"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="poster">The poster to create; ClubCode must be an existing activity code</param>
+    /// <returns>201 with the poster as submitted, and a Location header for the new poster</returns>
     [HttpPost]
     [Route("")]
     public async Task<ActionResult<PosterViewModel>> CreatePoster(PosterUploadViewModel poster)
@@ -147,11 +153,13 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Updates specified poster by ID
+    /// Edits a poster's title, description, visible date and expiration date. If ImagePath is a new
+    /// base64 data URL, the old image file is replaced. The poster's status is never changed here;
+    /// use the approve, reject or hide endpoints for that.
     /// </summary>
-    /// <param name="posterID"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="posterID">The poster's ID</param>
+    /// <param name="updatedPoster">The new values</param>
+    /// <returns>201 with the updated poster</returns>
     [HttpPatch]
     [Route("{posterID}")]
     public async Task<ActionResult<PosterViewModel>> UpdatePoster(int posterID, [FromBody] PosterPatchViewModel updatedPoster)
@@ -161,11 +169,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Delete specified poster by ID
+    /// Permanently deletes a poster: removes its database row and its image file.
+    /// The UI's "Delete Poster" button does not use this; it calls the hide endpoint instead.
     /// </summary>
-    /// <param name="posterID"></param>
-    /// <returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// <param name="posterID">The poster's ID</param>
+    /// <returns>200 with the deleted poster</returns>
     [HttpDelete]
     [Route("{posterID}")]
     public async Task<ActionResult<PosterViewModel>> DeletePoster(int posterID)
@@ -175,11 +183,15 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Changes ExpirationDate to the current moment to effectively 
-    ///"hide" specific poster from view
-    ///</summary>
-    ///<returns></returns>
-    /// <exception cref="NotImplementedException"></exception>
+    /// Hides (the UI's "delete") a poster by setting its status to Invisible.
+    /// Works from any status, so a pending poster hidden by its club also leaves the review queue.
+    /// The poster's row, image and ExpirationDate are kept.
+    /// </summary>
+    /// <param name="posterID">The poster's ID</param>
+    /// <returns>
+    /// 200 with the hidden poster;
+    /// 404 if no poster has that ID
+    /// </returns>
     [HttpPost("hide/{posterID}")]
     public async Task<IActionResult> HidePoster(int posterID)
     {
@@ -199,14 +211,21 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Approves a pending poster.
-    /// Only Resident Directors are allowed to approve posters.
+    /// Approves a pending poster by setting its status to Visible, so it appears in the feed
+    /// once its VisibleDate arrives.
+    /// Only poster reviewers (Faculty) may approve posters.
     /// </summary>
+    /// <param name="posterID">The poster's ID</param>
+    /// <returns>
+    /// 200 with the approved poster;
+    /// 403 if the user is not a poster reviewer;
+    /// 404 if no poster has that ID;
+    /// 409 (message as a JSON string) if the poster is not Pending Approval or has already expired
+    /// </returns>
     [HttpPut]
     [Route("{posterID}/approve")]
     public async Task<IActionResult> ApprovePoster(int posterID)
     {
-        // Check whether the current user belongs to the Resident Director group.
         bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
 
         // Return 403 Forbidden if the user does not have reviewer permission.
@@ -228,6 +247,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
             // Return 404 if the poster does not exist.
             return NotFound(e.ExceptionMessage);
         }
+        catch (InvalidOperationException e)
+        {
+            // Return 409 if the poster cannot be approved in its current state.
+            return Conflict(e.Message);
+        }
         catch (Exception e)
         {
             // Return 500 if another error occurs.
@@ -236,14 +260,20 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     }
 
     /// <summary>
-    /// Rejects a pending poster.
-    /// Only Resident Directors are allowed to reject posters.
+    /// Rejects a pending poster by setting its status to Denied, so it never reaches the feed.
+    /// Only poster reviewers (Faculty) may reject posters.
     /// </summary>
+    /// <param name="posterID">The poster's ID</param>
+    /// <returns>
+    /// 200 with the rejected poster;
+    /// 403 if the user is not a poster reviewer;
+    /// 404 if no poster has that ID;
+    /// 409 (message as a JSON string) if the poster is not Pending Approval
+    /// </returns>
     [HttpPut]
     [Route("{posterID}/reject")]
     public async Task<IActionResult> RejectPoster(int posterID)
     {
-        // Check whether the current user belongs to the Resident Director group.
         bool canReviewPosters = AuthUtils.GetGroups(User).CanReviewPosters();
 
         // Return 403 Forbidden if the user does not have reviewer permission.
@@ -254,7 +284,7 @@ public class PostersController(IPosterService posterService) : GordonControllerB
 
         try
         {
-            // Change the poster status to Rejected.
+            // Change the poster status to Denied.
             var result = await posterService.RejectPosterAsync(posterID);
 
             // Return the updated poster.
@@ -264,6 +294,11 @@ public class PostersController(IPosterService posterService) : GordonControllerB
         {
             // Return 404 if the poster does not exist.
             return NotFound(e.ExceptionMessage);
+        }
+        catch (InvalidOperationException e)
+        {
+            // Return 409 if the poster cannot be rejected in its current state.
+            return Conflict(e.Message);
         }
         catch (Exception e)
         {

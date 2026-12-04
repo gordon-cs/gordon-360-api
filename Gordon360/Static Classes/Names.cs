@@ -93,6 +93,19 @@ public static class Request_Status
     public const string DENIED = "Denied";
 }
 
+/// <summary>
+/// Poster status names, matching rows in the CCT.dbo.PosterStatus table.
+/// Flow: upload -> PENDING; approve -> VISIBLE; reject -> DENIED; delete/hide -> INVISIBLE.
+/// ("Deleted" and "Priority" rows exist in the table but are not used by the approval flow.)
+/// </summary>
+public static class Poster_Status
+{
+    public const string VISIBLE = "Visible";
+    public const string INVISIBLE = "Invisible";
+    public const string PENDING = "Pending Approval";
+    public const string DENIED = "Denied";
+}
+
 public static class Time_Zones
 {
     public const string EST = "Eastern Standard Time";

@@ -276,4 +276,4 @@ secrets.config
 Gordon360/Logs/*
 
 # Poster Images
-browseable/uploads/posters/images/*
+Gordon360/browseable/uploads/posters/images/*
