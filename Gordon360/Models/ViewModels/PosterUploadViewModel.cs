@@ -27,7 +27,6 @@ public class PosterUploadViewModel
             VisibleDate = this.VisibleDate,
             ExpirationDate = this.ExpirationDate,
             UploaderADUsername = this.UploaderADUsername,
-            StatusID = 1, //default status
             Priority = this.Priority ?? 0
         };
     }
