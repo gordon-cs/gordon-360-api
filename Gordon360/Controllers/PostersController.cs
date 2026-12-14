@@ -36,6 +36,7 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     /// Pending, denied and hidden posters are never included.
     /// </summary>
     /// <returns>200 with the current posters</returns>
+    [AllowAnonymous]
     [HttpGet]
     [Route("")]
     public ActionResult<IEnumerable<PosterViewModel>> GetCurrentPosters()
