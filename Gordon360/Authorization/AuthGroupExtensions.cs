@@ -78,10 +78,10 @@ public static class AuthGroupExtensions
 
     /// <summary>Indicates whether a user may review (approve/reject) posters.</summary>
     /// <param name="viewerGroups">The authentication groups associated with the user</param>
-    /// <returns>Whether the user is in the Faculty group</returns>
+    /// <returns>Whether the user is in the Faculty or Student group</returns>
     public static bool CanReviewPosters(this IEnumerable<AuthGroup> viewerGroups)
     {
-        return viewerGroups.Contains(AuthGroup.Faculty);
+        return viewerGroups.Contains(AuthGroup.Faculty) || viewerGroups.Contains(AuthGroup.Student);
     }
 
     /// <summary>Indicates whether a user making a request is authorized to see

@@ -102,7 +102,7 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     /// <summary>
     /// Gets the review queue: posters in status Pending Approval that have not yet expired,
     /// oldest VisibleDate first.
-    /// Only poster reviewers (Faculty) may access this endpoint.
+    /// Only poster reviewers (Faculty or Students) may access this endpoint.
     /// </summary>
     /// <returns>
     /// 200 with the pending posters;
@@ -214,7 +214,7 @@ public class PostersController(IPosterService posterService) : GordonControllerB
     /// <summary>
     /// Approves a pending poster by setting its status to Visible, so it appears in the feed
     /// once its VisibleDate arrives.
-    /// Only poster reviewers (Faculty) may approve posters.
+    /// Only poster reviewers (Faculty or Students) may approve posters.
     /// </summary>
     /// <param name="posterID">The poster's ID</param>
     /// <returns>
@@ -262,7 +262,7 @@ public class PostersController(IPosterService posterService) : GordonControllerB
 
     /// <summary>
     /// Rejects a pending poster by setting its status to Denied, so it never reaches the feed.
-    /// Only poster reviewers (Faculty) may reject posters.
+    /// Only poster reviewers (Faculty or Students) may reject posters.
     /// </summary>
     /// <param name="posterID">The poster's ID</param>
     /// <returns>
